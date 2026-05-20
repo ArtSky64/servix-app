@@ -1,0 +1,7 @@
+tortoise-orm[asyncpg]
+fastapi
+pydantic[email]
+pyjwt
+python-socketio
+uvicorn
+bcrypt
