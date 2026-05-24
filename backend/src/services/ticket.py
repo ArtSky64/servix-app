@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from uuid import UUID
 
 from src.transport.models.server import MessagePayload, TicketUpdatePayload, UIActionPayload, UIActionType
@@ -7,6 +8,13 @@ from src.transport.rooms import ChatRooms
 from src.repositories import TicketRepository, ChatInstanceRepository
 from src.enums import MessageSenderType, TicketStatus
 from src.constants import SYSTEM_MESSAGE_ID
+from src.database.models import KnowledgeArticle
+from src.services.knowledge.ingestion import KnowledgeIngestionService
+from src.services.ai_analysis.extraction import SolutionExtractorService
+
+
+logger = logging.getLogger(__name__)
+
 
 class TicketService:
     def __init__(
@@ -14,8 +22,8 @@ class TicketService:
         ticket_repository: TicketRepository, 
         chat_instance_repository: ChatInstanceRepository, 
         socket_emitter: SocketEmitter, 
-        solution_extractor, 
-        knowledge_ingestor
+        solution_extractor: SolutionExtractorService, 
+        knowledge_ingestor: KnowledgeIngestionService
     ):
         self.ticket_repository = ticket_repository
         self.chat_instance_repository = chat_instance_repository
@@ -40,24 +48,71 @@ class TicketService:
         asyncio.create_task(self._process_knowledge_extraction(ticket_id))
 
     async def _process_knowledge_extraction(self, ticket_id: UUID):
+        """Извлечь решение из тикета и добавить в базу знаний."""
         try:
+            logger.info(f"Starting knowledge extraction for ticket {ticket_id}")
+            
+            # Получить тикет и историю чата
+            ticket = await self.ticket_repository.get_ticket(ticket_id)
+            if not ticket:
+                logger.warning(f"Ticket {ticket_id} not found")
+                return
+
             chat_instance_id = await self.ticket_repository.get_chat_instance_id(ticket_id)
             chat_history = await self.chat_instance_repository.get_history(chat_instance_id)
             
-            # TODO
-            # problem_solution = await self.solution_extractor.extract(chat_history)
+            # Объединить информацию из тикета и историю чата в один текст
+            ticket_text = self._build_ticket_text(ticket, chat_history)
             
-            # if problem_solution:
-            #     await self.knowledge_ingestor.ingest(problem_solution)
+            # Извлечь решение с помощью LLM
+            extracted_solution = await self.solution_extractor.extract(ticket_text)
+            
+            if extracted_solution and extracted_solution.confidence > 0.5:
+                # Создать статью знаний из извлеченного решения
+                knowledge_article = await KnowledgeArticle.create(
+                    title=f"Solution from Ticket {ticket_id}",
+                    content=extracted_solution.solution_description,
+                    source_type="ticket",
+                    source_id=str(ticket_id),
+                    metadata={
+                        "ticket_id": str(ticket_id),
+                        "problem": extracted_solution.problem_description,
+                        "keywords": extracted_solution.keywords,
+                        "confidence": extracted_solution.confidence
+                    }
+                )
+                
+                # Инжектировать в базу знаний
+                await self.knowledge_ingestor.ingest(knowledge_article)
+                logger.info(f"Successfully extracted and ingested knowledge from ticket {ticket_id}")
+            else:
+                logger.info(f"Извлечение решения не удалось или низкая уверенность для тикета {ticket_id}")
+                
         except Exception as e:
-            print(f"Error during knowledge ingestion for ticket {ticket_id}: {e}") # TODO
+            logger.error(f"Error during knowledge extraction for ticket {ticket_id}: {e}", exc_info=True)
+
+    def _build_ticket_text(self, ticket, chat_history) -> str:
+        """Собрать объединённый текст из тикета и истории чата."""
+        parts = []
+        
+        if ticket.summary:
+            parts.append(f"Summary: {ticket.summary}")
+        
+        if ticket.note:
+            parts.append(f"Resolution: {ticket.note}")
+        
+        # Add chat messages
+        for msg in chat_history:
+            parts.append(f"{msg.sender_type.value}: {msg.text}")
+        
+        return "\n".join(parts)
 
     async def claim_ticket(self, ticket_id: UUID, operator_id: UUID):
         await self.ticket_repository.assign_operator(ticket_id, operator_id)
         await self.ticket_repository.set_status(ticket_id, TicketStatus.OPERATOR_ACTIVE)
         department_id = await self.ticket_repository.get_department(ticket_id)
         if not department_id:
-            raise Exception("Ticket has no department") # TODO
+            raise Exception("Ticket has no department")  # TODO: обработать отсутствие отдела у тикета
         
         ticket_update_payload = TicketUpdatePayload(
             ticket_id=ticket_id, 

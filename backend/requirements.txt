@@ -5,3 +5,22 @@ pyjwt
 python-socketio
 uvicorn
 bcrypt
+
+# Векторная база данных
+qdrant-client>=2.7.0
+
+# Эмбеддинги и LLM
+openai>=1.0.0
+sentence-transformers>=2.2.0
+
+# Обработка документов
+langchain>=0.1.0
+pypdf>=3.17.0
+python-docx>=0.8.11
+
+# Интеграция Confluence
+atlassian-python-api>=3.41.0
+
+# Обработка текста
+unidecode>=1.3.0
+chardet>=5.2.0

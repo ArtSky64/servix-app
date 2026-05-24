@@ -79,7 +79,7 @@ class ChatCore:
         chat_instance_id = await self.ticket_repository.get_chat_instance_id(ticket_id)
         ticket = await self.ticket_repository.get_ticket(ticket_id)
         if not ticket:
-            print("Ticket not found") # TODO
+            print("Тикет не найден")  # TODO: обработать отсутствующий тикет
             return
 
         await self.save_and_send_message(
@@ -146,8 +146,9 @@ class ChatCore:
             )
 
         except Exception as e:
+            # Игнорируем ошибку генерации, можно логировать или обрабатывать дальше
             pass
-            # print(f"[AI Generation Error] {e}")
+            # print(f"[Ошибка генерации ИИ] {e}")
             # await self.save_and_send_message(
             #     ticket_id=ticket_id,
             #     chat_instance_id=chat_instance_id,

@@ -125,7 +125,7 @@ async def claim_ticket(
 ):
     try:
         access_control.assert_is_operator(current_user["role"])
-        # TODO access_control.assert_can_claim_ticket
+        # TODO: access_control.assert_can_claim_ticket
         
         await tickets_service.claim_ticket(id, current_user["id"])
         
@@ -147,7 +147,7 @@ async def transfer_ticket(
 ):
     try:
         access_control.assert_is_operator(current_user["role"])
-        # TODO access_control.assert_can_transfer_ticket
+        # TODO: access_control.assert_can_transfer_ticket
         
         await tickets_service.transfer_ticket(id, body.department_id)
 
@@ -166,7 +166,7 @@ async def change_ticket_priority(
 ):
     try:
         access_control.assert_is_operator(current_user["role"])
-        # TODO access_control.assert_can_set_priority
+        # TODO: access_control.assert_can_set_priority
         
         await tickets_service.change_priority(id, body.priority)
 
@@ -184,7 +184,7 @@ async def close_ticket(
 ):
     try:
         await access_control.assert_can_write_ticket(current_user["id"], current_user["role"], id)
-        # TODO access_control.assert_can_close_ticket
+        # TODO: access_control.assert_can_close_ticket
 
         await tickets_service.close_ticket(id)
 
@@ -205,7 +205,7 @@ async def add_ticket_note(
 ):
     try:
         access_control.assert_is_operator(current_user["role"])
-        # TODO access_control.assert_can_add_note
+        # TODO: access_control.assert_can_add_note
         
         await tickets_service.add_note(id, body.note)
         

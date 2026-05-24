@@ -1,4 +1,4 @@
 from pydantic import BaseModel
 
 class MessageDTO(BaseModel):
-    pass # TODO
+    pass  # TODO: определить поля DTO
