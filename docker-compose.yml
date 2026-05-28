@@ -18,14 +18,11 @@ services:
     image: qdrant/qdrant:latest
     container_name: helpdesk_qdrant
     restart: always
-    environment:
-      QDRANT_API_KEY: qdrant_admin_key
     ports:
       - "6333:6333"
       - "6334:6334"
     volumes:
       - qdrant_data:/qdrant/storage
-    command: ["./qdrant", "--api-key", "qdrant_admin_key"]
 
   backend:
     build:
@@ -36,7 +33,7 @@ services:
     environment:
       - DATABASE_URL=asyncpg://postgres:superpassword@db:5432/helpdesk
       - QDRANT_URL=http://qdrant:6333
-      - QDRANT_API_KEY=qdrant_admin_key
+      - HF_HOME=/app/cache/huggingface
     ports:
       - "8000:8000"
     depends_on:
@@ -44,8 +41,10 @@ services:
       - qdrant
     volumes:
       - ./backend:/app
+      - hf_cache:/root/.cache/huggingface
     command: uvicorn src.main:sio_app --host 0.0.0.0 --port 8000 --reload
 
 volumes:
   pgdata:
   qdrant_data:
+  hf_cache:

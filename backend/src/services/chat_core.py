@@ -122,22 +122,29 @@ class ChatCore:
     async def _generate_ai_response(self, ticket_id: UUID, chat_instance_id: UUID):
         try:
             history = await self.chat_instance_repository.get_history(chat_instance_id)
-            message_id = uuid4()
+            message_id = uuid4() # TODO
             
-            full_text = ""
+            full_message = ""
+            print("_generate_ai_response")
             async for chunk in self.generation_service.stream_answer(history):
-                full_text += chunk
-                
-                await self.socket_emitter.send_stream_chunk(
-                    room=ChatRooms.ticket(ticket_id),
-                    payload=StreamChunkPayload(ticket_id=ticket_id, message_id=message_id, chunk=chunk)
-                )
+                if isinstance(chunk, str):
+                    await self.socket_emitter.send_stream_chunk(
+                        room=ChatRooms.ticket(ticket_id),
+                        payload=StreamChunkPayload(ticket_id=ticket_id, message_id=message_id, chunk=chunk)
+                    )
+                else:
+                    await self.socket_emitter.send_stream_chunk(
+                        room=ChatRooms.ticket(ticket_id),
+                        payload=StreamChunkPayload(ticket_id=ticket_id, message_id=message_id, chunk="", is_final=True)
+                    )
+                    full_message = chunk["full_message"]
+                    print(chunk) # TODO
 
             await self.chat_instance_repository.add_message(
                 chat_instance_id=chat_instance_id,
                 sender_id=AI_MESSAGE_ID,
                 sender_type=MessageSenderType.AI,
-                text=full_text,
+                text=full_message,
             )
 
             await self.socket_emitter.send_ui_action(
@@ -146,6 +153,7 @@ class ChatCore:
             )
 
         except Exception as e:
+            print(e)
             # Игнорируем ошибку генерации, можно логировать или обрабатывать дальше
             pass
             # print(f"[Ошибка генерации ИИ] {e}")

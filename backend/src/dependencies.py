@@ -16,7 +16,7 @@ from src.services.knowledge.embeddings import EmbeddingService
 from src.services.knowledge.vector_db import QdrantVectorDB
 from src.services.knowledge.ingestion import KnowledgeIngestionService
 from src.services.knowledge.retrieval import KnowledgeRetrieverService
-from src.services.knowledge.process.registry import get_registry
+from src.services.knowledge.process.registry import ProcessorRegistry
 from src.services.knowledge.process.confluence_processor import ConfluenceKnowledgeDocumentProcessor
 from src.services.knowledge.process.ticket_processor import TicketKnowledgeDocumentProcessor
 from src.services.knowledge.process.generic_processor import GenericKnowledgeDocumentProcessor
@@ -38,6 +38,10 @@ logger = logging.getLogger(__name__)
 
 _auth_service = AuthService(secret_key="SUPER_SECRET_KEY")
 
+_processor_registry = ProcessorRegistry()
+
+_embedding_service = EmbeddingService()
+
 sio = socketio.AsyncServer(async_mode='asgi', cors_allowed_origins='*', logger=True)
 
 _socket_emitter = SocketEmitter(sio=sio)
@@ -51,6 +55,8 @@ def get_auth_service() -> AuthService:
 def get_socket_emitter() -> SocketEmitter:
     return _socket_emitter
 
+def get_processor_registry() -> ProcessorRegistry:
+    return _processor_registry
 
 def get_user_repository() -> UserRepository:
     return UserRepository()
@@ -71,34 +77,22 @@ def get_department_repository() -> DepartmentRepository:
 # Сервисы управления знаниями
 
 def get_embedding_service() -> EmbeddingService:
-    """Получить сервис эмбеддингов. Инициализируется один раз и переиспользуется."""
-    if not hasattr(get_embedding_service, '_instance'):
-        logger.info("Инициализация EmbeddingService")
-        get_embedding_service._instance = EmbeddingService()
-    return get_embedding_service._instance
+    return _embedding_service
 
-def get_vector_db() -> QdrantVectorDB:
-    """Получить клиент векторной базы данных. Инициализируется один раз и переиспользуется."""
-    if not hasattr(get_vector_db, '_instance'):
-        logger.info("Инициализация QdrantVectorDB")
-        get_vector_db._instance = QdrantVectorDB()
-    return get_vector_db._instance
+def get_vector_db(
+    embedding_service: EmbeddingService = Depends(get_embedding_service)
+) -> QdrantVectorDB:
+    return QdrantVectorDB(
+        embedding_service=_embedding_service,
+    )
 
 def get_knowledge_ingestion_service(
+    processor_registry: ProcessorRegistry = Depends(get_processor_registry),
     embedding_service: EmbeddingService = Depends(get_embedding_service),
     vector_db: QdrantVectorDB = Depends(get_vector_db)
 ) -> KnowledgeIngestionService:
-    """Получить сервис инжеста знаний."""
-    # Зарегистрировать процессоры
-    registry = get_registry()
-    if not registry.is_registered("confluence"):
-        registry.register("confluence", ConfluenceKnowledgeDocumentProcessor)
-    if not registry.is_registered("ticket"):
-        registry.register("ticket", TicketKnowledgeDocumentProcessor)
-    if not registry.is_registered("generic"):
-        registry.register("generic", GenericKnowledgeDocumentProcessor)
-    
     return KnowledgeIngestionService(
+        processor_registry=processor_registry,
         embedding_service=embedding_service,
         vector_db=vector_db
     )
@@ -109,7 +103,6 @@ def get_knowledge_retrieval_service(
 ) -> KnowledgeRetrieverService:
     """Получить сервис поиска/извлечения знаний."""
     return KnowledgeRetrieverService(
-        embedding_service=embedding_service,
         vector_db=vector_db
     )
 
@@ -118,15 +111,15 @@ def get_knowledge_retrieval_service(
 
 def get_classification_service() -> TicketClassificationService:
     """Получить сервис классификации тикетов."""
-    return TicketClassificationService()
+    return TicketClassificationService("")
 
 def get_extraction_service() -> SolutionExtractorService:
     """Получить сервис извлечения решений."""
-    return SolutionExtractorService()
+    return SolutionExtractorService("")
 
 def get_summary_service() -> TicketSummaryService:
     """Получить сервис суммирования тикетов."""
-    return TicketSummaryService()
+    return TicketSummaryService("")
 
 
 # Основные сервисы

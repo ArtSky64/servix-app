@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 class TicketSummaryService:
     """Сервис суммирования тикетов с использованием LLM."""
 
-    def __init__(self, llm_provider: str = config.LLM_PROVIDER):
+    def __init__(self, llm_provider: str):
         """Инициализация сервиса суммирования.
         
         Аргументы:
@@ -21,20 +21,20 @@ class TicketSummaryService:
         self.llm_provider = llm_provider
         self._client = None
         self._max_summary_length = 200  # слов
-        self._initialize_client()
+        #self._initialize_client()
 
-    def _initialize_client(self) -> None:
-        """Инициализация клиента LLM."""
-        if self.llm_provider == "openai":
-            try:
-                from openai import OpenAI
-                self._client = OpenAI(api_key=config.LLM_API_KEY)
-                logger.info("OpenAI client initialized for summarization")
-            except ImportError:
-                logger.error("openai package not installed")
-                raise
-        else:
-            logger.warning(f"LLM provider '{self.llm_provider}' not fully supported")
+    # def _initialize_client(self) -> None:
+    #     """Инициализация клиента LLM."""
+    #     if self.llm_provider == "openai":
+    #         try:
+    #             from openai import OpenAI
+    #             self._client = OpenAI(api_key=config.LLM_API_KEY)
+    #             logger.info("OpenAI client initialized for summarization")
+    #         except ImportError:
+    #             logger.error("openai package not installed")
+    #             raise
+    #     else:
+    #         logger.warning(f"LLM provider '{self.llm_provider}' not fully supported")
 
     async def summarize(self, ticket_text: str, max_length: Optional[int] = None) -> str:
         """Суммировать текст тикета.

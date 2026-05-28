@@ -1,15 +1,16 @@
+print("00111")
 import os
 import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import socketio
 from tortoise.contrib.fastapi import register_tortoise
-
+print("0011")
 # Импортируем роутеры API (подставь свои пути)
 from src.api.v1 import tickets 
 from src.api.v1 import auth
 from src.transport.socket_handler import SocketHandler
-
+print("001")
 # Импортируем зависимости из нашего файла
 from src.dependencies import (
     sio, 
@@ -20,9 +21,9 @@ from src.dependencies import (
     get_escalation_service, get_generation_service, 
     get_chat_core,
     get_vector_db, get_embedding_service,
-    get_knowledge_ingestion_service, get_knowledge_retrieval_service
+    get_knowledge_ingestion_service, get_knowledge_retrieval_service, get_processor_registry
 )
-
+print("123")
 logger = logging.getLogger(__name__)
 
 # 1. Создаем FastAPI приложение
@@ -50,7 +51,7 @@ async def startup_event():
 
                 # Инициализировать Qdrant
                 vector_db = get_vector_db()
-                await vector_db.initialize_collection()
+                await vector_db.create_collection()
                 logger.info("Векторная база данных успешно инициализирована")
 
                 # Инициализировать сервис эмбеддингов
@@ -58,7 +59,7 @@ async def startup_event():
                 logger.info(f"Сервис эмбеддингов инициализирован, модель: {embedding_service.model}")
 
                 # Отметить готовность сервисов управления знаниями
-                ingestion_service = get_knowledge_ingestion_service(embedding_service, vector_db)
+                ingestion_service = get_knowledge_ingestion_service(get_processor_registry(), embedding_service, vector_db)
                 retrieval_service = get_knowledge_retrieval_service(embedding_service, vector_db)
                 logger.info("Сервисы инжеста и поиска знаний готовы")
 
@@ -66,7 +67,7 @@ async def startup_event():
                 logger.error(f"Ошибка при инициализации сервисов управления знаниями: {e}", exc_info=True)
                 raise
 
-
+print('444')
 # 3. Ручная сборка зависимостей для Socket.IO (т.к. Depends() здесь не работает)
 ticket_repo = get_ticket_repository()
 operator_repo = get_operator_repository()
@@ -81,39 +82,35 @@ access_control = get_access_control_service(ticket_repo, operator_repo)
 # Получить сервисы знаний для инъекции
 embedding_service = get_embedding_service()
 vector_db = get_vector_db()
-
+print("555")
 # Создать сервисы знаний вручную (без FastAPI Depends)
 from src.services.knowledge.ingestion import KnowledgeIngestionService
 from src.services.knowledge.retrieval import KnowledgeRetrieverService
 from src.services.ai_analysis.classification import TicketClassificationService
 from src.services.ai_analysis.extraction import SolutionExtractorService
 from src.services.ai_analysis.summary import TicketSummaryService
-from src.services.knowledge.process.registry import get_registry
 from src.services.knowledge.process.confluence_processor import ConfluenceKnowledgeDocumentProcessor
 from src.services.knowledge.process.ticket_processor import TicketKnowledgeDocumentProcessor
 from src.services.knowledge.process.generic_processor import GenericKnowledgeDocumentProcessor
 
 # Зарегистрировать процессоры
-registry = get_registry()
-if not registry.is_registered("confluence"):
-    registry.register("confluence", ConfluenceKnowledgeDocumentProcessor)
-if not registry.is_registered("ticket"):
-    registry.register("ticket", TicketKnowledgeDocumentProcessor)
-if not registry.is_registered("generic"):
-    registry.register("generic", GenericKnowledgeDocumentProcessor)
+registry = get_processor_registry()
+registry.register("confluence", ConfluenceKnowledgeDocumentProcessor())
+registry.register("ticket", TicketKnowledgeDocumentProcessor())
+registry.register("generic", GenericKnowledgeDocumentProcessor())
 
-ingestion_service = KnowledgeIngestionService(embedding_service, vector_db)
-retrieval_service = KnowledgeRetrieverService(embedding_service, vector_db)
+ingestion_service = KnowledgeIngestionService(registry, embedding_service, vector_db)
+retrieval_service = KnowledgeRetrieverService(vector_db)
 
-classification_service = TicketClassificationService()
-extraction_service = SolutionExtractorService()
-summary_service = TicketSummaryService()
+classification_service = TicketClassificationService("")
+extraction_service = SolutionExtractorService("")
+summary_service = TicketSummaryService("")
 
 # Построить сервисы с корректными зависимостями
 ticket_service = get_ticket_service(ticket_repo, chat_repo, socket_emitter, ingestion_service, extraction_service)
 escalation_service = get_escalation_service(ticket_repo, chat_repo, dept_repo, socket_emitter, classification_service, summary_service)
 generation_service = get_generation_service(retrieval_service)
-
+print("23165")
 chat_core = get_chat_core(
     chat_instance_repository=chat_repo,
     ticket_repository=ticket_repo,

@@ -24,7 +24,7 @@ class TicketCategory(str, Enum):
 class TicketClassificationService:
     """Сервис для классификации тикетов с использованием LLM."""
 
-    def __init__(self, llm_provider: str = config.LLM_PROVIDER):
+    def __init__(self, llm_provider: str):
         """Инициализация сервиса классификации.
         
         Аргументы:
@@ -32,20 +32,20 @@ class TicketClassificationService:
         """
         self.llm_provider = llm_provider
         self._client = None
-        self._initialize_client()
+        #self._initialize_client()
 
-    def _initialize_client(self) -> None:
-        """Инициализация клиента LLM."""
-        if self.llm_provider == "openai":
-            try:
-                from openai import OpenAI
-                self._client = OpenAI(api_key=config.LLM_API_KEY)
-                logger.info("OpenAI client initialized for classification")
-            except ImportError:
-                logger.error("openai package not installed")
-                raise
-        else:
-            logger.warning(f"LLM provider '{self.llm_provider}' not fully supported")
+    # def _initialize_client(self) -> None:
+    #     """Инициализация клиента LLM."""
+    #     if self.llm_provider == "openai":
+    #         try:
+    #             from openai import OpenAI
+    #             self._client = OpenAI(api_key=config.LLM_API_KEY)
+    #             logger.info("OpenAI client initialized for classification")
+    #         except ImportError:
+    #             logger.error("openai package not installed")
+    #             raise
+    #     else:
+    #         logger.warning(f"LLM provider '{self.llm_provider}' not fully supported")
 
     async def classify(self, ticket_text: str) -> dict:
         """Классифицировать тикет по категориям.

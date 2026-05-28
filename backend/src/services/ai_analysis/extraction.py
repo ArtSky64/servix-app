@@ -23,7 +23,7 @@ class ExtractedSolution:
 class SolutionExtractorService:
     """Сервис извлечения решений из тикетов с использованием LLM."""
 
-    def __init__(self, llm_provider: str = config.LLM_PROVIDER):
+    def __init__(self, llm_provider: str):
         """Инициализация сервиса извлечения.
         
         Аргументы:
@@ -31,21 +31,21 @@ class SolutionExtractorService:
         """
         self.llm_provider = llm_provider
         self._client = None
-        self._initialize_client()
+        #self._initialize_client()
 
-    def _initialize_client(self) -> None:
-        """Инициализация клиента LLM."""
-        if self.llm_provider == "openai":
+    # def _initialize_client(self) -> None:
+    #     """Инициализация клиента LLM."""
+    #     if self.llm_provider == "openai":
 
-            try:
-                from openai import OpenAI
-                self._client = OpenAI(api_key=config.LLM_API_KEY)
-                logger.info("OpenAI client initialized for extraction")
-            except ImportError:
-                logger.error("openai package not installed")
-                raise
-        else:
-            logger.warning(f"LLM provider '{self.llm_provider}' not fully supported")
+    #         try:
+    #             from openai import OpenAI
+    #             self._client = OpenAI(api_key=config.LLM_API_KEY)
+    #             logger.info("OpenAI client initialized for extraction")
+    #         except ImportError:
+    #             logger.error("openai package not installed")
+    #             raise
+    #     else:
+    #         logger.warning(f"LLM provider '{self.llm_provider}' not fully supported")
 
     async def extract(self, ticket_text: str) -> Optional[ExtractedSolution]:
         """Извлечь решение из текста тикета.

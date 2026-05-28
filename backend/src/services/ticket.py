@@ -8,7 +8,6 @@ from src.transport.rooms import ChatRooms
 from src.repositories import TicketRepository, ChatInstanceRepository
 from src.enums import MessageSenderType, TicketStatus
 from src.constants import SYSTEM_MESSAGE_ID
-from src.database.models import KnowledgeArticle
 from src.services.knowledge.ingestion import KnowledgeIngestionService
 from src.services.ai_analysis.extraction import SolutionExtractorService
 
@@ -61,32 +60,32 @@ class TicketService:
             chat_instance_id = await self.ticket_repository.get_chat_instance_id(ticket_id)
             chat_history = await self.chat_instance_repository.get_history(chat_instance_id)
             
-            # Объединить информацию из тикета и историю чата в один текст
-            ticket_text = self._build_ticket_text(ticket, chat_history)
+            # # Объединить информацию из тикета и историю чата в один текст
+            # ticket_text = self._build_ticket_text(ticket, chat_history)
             
-            # Извлечь решение с помощью LLM
-            extracted_solution = await self.solution_extractor.extract(ticket_text)
+            # # Извлечь решение с помощью LLM
+            # extracted_solution = await self.solution_extractor.extract(ticket_text)
             
-            if extracted_solution and extracted_solution.confidence > 0.5:
-                # Создать статью знаний из извлеченного решения
-                knowledge_article = await KnowledgeArticle.create(
-                    title=f"Solution from Ticket {ticket_id}",
-                    content=extracted_solution.solution_description,
-                    source_type="ticket",
-                    source_id=str(ticket_id),
-                    metadata={
-                        "ticket_id": str(ticket_id),
-                        "problem": extracted_solution.problem_description,
-                        "keywords": extracted_solution.keywords,
-                        "confidence": extracted_solution.confidence
-                    }
-                )
+            # if extracted_solution and extracted_solution.confidence > 0.5:
+            #     # Создать статью знаний из извлеченного решения
+            #     knowledge_article = await KnowledgeArticle.create(
+            #         title=f"Solution from Ticket {ticket_id}",
+            #         content=extracted_solution.solution_description,
+            #         source_type="ticket",
+            #         source_id=str(ticket_id),
+            #         metadata={
+            #             "ticket_id": str(ticket_id),
+            #             "problem": extracted_solution.problem_description,
+            #             "keywords": extracted_solution.keywords,
+            #             "confidence": extracted_solution.confidence
+            #         }
+            #     )
                 
-                # Инжектировать в базу знаний
-                await self.knowledge_ingestor.ingest(knowledge_article)
-                logger.info(f"Successfully extracted and ingested knowledge from ticket {ticket_id}")
-            else:
-                logger.info(f"Извлечение решения не удалось или низкая уверенность для тикета {ticket_id}")
+            #     # Инжектировать в базу знаний
+            #     await self.knowledge_ingestor.ingest(knowledge_article)
+            #     logger.info(f"Successfully extracted and ingested knowledge from ticket {ticket_id}")
+            # else:
+            #     logger.info(f"Извлечение решения не удалось или низкая уверенность для тикета {ticket_id}")
                 
         except Exception as e:
             logger.error(f"Error during knowledge extraction for ticket {ticket_id}: {e}", exc_info=True)

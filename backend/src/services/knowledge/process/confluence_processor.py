@@ -1,50 +1,27 @@
 """Процессор документов знаний из Confluence."""
 
-import logging
-import html
 from typing import List
-from bs4 import BeautifulSoup
 
-from src.services.knowledge.process.base_processor import KnowledgeDocumentProcessor, ProcessorConfig
+from markdownify import markdownify
 
-
-logger = logging.getLogger(__name__)
+from src.services.models import KnowledgeDocument
+from src.services.knowledge.process.base_processor import KnowledgeDocumentProcessor
 
 
 class ConfluenceKnowledgeDocumentProcessor(KnowledgeDocumentProcessor):
-    """Процессор для страниц Confluence с HTML/markdown содержимым."""
+    """Процессор для страниц Confluence."""
 
-    async def process(self, document_text: str) -> List[str]:
-        """Обработать HTML/markdown содержимое Confluence и разбить на чанки.
+    def process(self, knowledge_document: KnowledgeDocument) -> List[str]:
+        """Обработать содержимое Confluence.
         
         Аргументы:
-            document_text: Сырой текст/HTML документа Confluence
+            knowledge_document: Документ знаний
             
         Возвращает:
             Список текстовых чанков
         """
-        # Разобрать HTML при наличии
-        try:
-            soup = BeautifulSoup(document_text, 'html.parser')
-            # Удалить теги script и style
-            for element in soup(["script", "style"]):
-                element.decompose()
-            text = soup.get_text(separator="\n")
-        except Exception as e:
-            logger.warning(f"Failed to parse HTML, using raw text: {e}")
-            text = document_text
 
-        # Очистить текст
-        text = html.unescape(text)
-        lines = [line.strip() for line in text.split("\n") if line.strip()]
-        text = "\n".join(lines)
+        md_text = markdownify(knowledge_document.content)
+        result = f"# {knowledge_document.title}\n\n{md_text}"
 
-        # Разбить на чанки
-        chunks = self._split_text(
-            text,
-            chunk_size=self.config.chunk_size,
-            chunk_overlap=self.config.chunk_overlap
-        )
-
-        logger.info(f"Confluence processor created {len(chunks)} chunks")
-        return chunks
+        return [result]
