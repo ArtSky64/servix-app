@@ -34,6 +34,8 @@ services:
       - DATABASE_URL=asyncpg://postgres:superpassword@db:5432/helpdesk
       - QDRANT_URL=http://qdrant:6333
       - HF_HOME=/app/cache/huggingface
+    env_file:
+      - .env
     ports:
       - "8000:8000"
     depends_on:

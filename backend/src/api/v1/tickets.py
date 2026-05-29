@@ -94,7 +94,7 @@ async def list_tickets(
             priority=priority_filter
         )
     else:
-        return await ticket_service.list_for_user(user_id=current_user["id"])
+        return await ticket_service.list_for_user(user_id=current_user["id"]) # TODO другая схема ответа для юзера
 
 
 @router.get("/{id}/history", response_model=List[MessageResponseSchema])

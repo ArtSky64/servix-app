@@ -4,6 +4,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import socketio
 import logging
 
+from src.services.knowledge.source.confluence import ConfluenceKnowledgeSource
 from src.services.ticket import TicketService
 from src.services.chat_core import ChatCore
 from src.services.escalation import EscalationService
@@ -42,6 +43,8 @@ _processor_registry = ProcessorRegistry()
 
 _embedding_service = EmbeddingService()
 
+_confluence_source = ConfluenceKnowledgeSource()
+
 sio = socketio.AsyncServer(async_mode='asgi', cors_allowed_origins='*', logger=True)
 
 _socket_emitter = SocketEmitter(sio=sio)
@@ -75,6 +78,9 @@ def get_department_repository() -> DepartmentRepository:
 
 
 # Сервисы управления знаниями
+
+def get_confluence_source() -> ConfluenceKnowledgeSource:
+    return _confluence_source
 
 def get_embedding_service() -> EmbeddingService:
     return _embedding_service
@@ -115,7 +121,7 @@ def get_classification_service() -> TicketClassificationService:
 
 def get_extraction_service() -> SolutionExtractorService:
     """Получить сервис извлечения решений."""
-    return SolutionExtractorService("")
+    return SolutionExtractorService()
 
 def get_summary_service() -> TicketSummaryService:
     """Получить сервис суммирования тикетов."""

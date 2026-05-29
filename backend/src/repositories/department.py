@@ -17,3 +17,6 @@ class DepartmentRepository:
     async def get_all_names(self) -> list[str]:
         raw_data = await Department.all().values_list("name", flat=True)
         return cast(List[str], raw_data)
+    
+    async def get_all(self) -> list[Department]:
+        return await Department.all()

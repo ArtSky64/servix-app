@@ -22,6 +22,10 @@ class TicketRepository:
     async def set_status(self, ticket_id: UUID, status: str):
         await Ticket.filter(id=ticket_id).update(status=status)
 
+    async def get_status(self, ticket_id: UUID) -> str:
+        ticket = await Ticket.get(id=ticket_id).values("status")
+        return ticket["status"]
+
     async def set_department(self, ticket_id: UUID, department_id: UUID):
         await Ticket.filter(id=ticket_id).update(department_id=department_id)
 

@@ -15,16 +15,26 @@ class ChatInstanceRepository:
         sender_id: UUID, 
         sender_type: MessageSenderType, 
         text: str, 
-        metadata: Optional[dict] = None
+        metadata: Optional[dict] = None,
+        message_id: Optional[UUID] = None
     ) -> Message:
-
-        message = await Message.create(
-            chat_instance_id=chat_instance_id,
-            sender_id=sender_id,
-            sender_type=sender_type,
-            text=text,
-            metadata=metadata or {}
-        )
+        if message_id:
+            message = await Message.create(
+                message_id=message_id,
+                chat_instance_id=chat_instance_id,
+                sender_id=sender_id,
+                sender_type=sender_type,
+                text=text,
+                metadata=metadata or {}
+            )
+        else:
+            message = await Message.create(
+                chat_instance_id=chat_instance_id,
+                sender_id=sender_id,
+                sender_type=sender_type,
+                text=text,
+                metadata=metadata or {}
+            )
         return message
 
     async def get_history(self, chat_instance_id: UUID) -> List[Message]:

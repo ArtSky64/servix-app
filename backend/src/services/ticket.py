@@ -2,6 +2,7 @@ import asyncio
 import logging
 from uuid import UUID
 
+from src.services.models import KnowledgeDocument
 from src.transport.models.server import MessagePayload, TicketUpdatePayload, UIActionPayload, UIActionType
 from src.transport.socket_emitter import SocketEmitter
 from src.transport.rooms import ChatRooms
@@ -37,6 +38,7 @@ class TicketService:
         return ticket_id
 
     async def close_ticket(self, ticket_id: UUID):
+        old_status = await self.ticket_repository.get_status(ticket_id)
         await self.ticket_repository.set_status(ticket_id, TicketStatus.CLOSED)
 
         await self.socket_emitter.send_ui_action(
@@ -44,7 +46,9 @@ class TicketService:
             payload=UIActionPayload(ticket_id=ticket_id, action_type=UIActionType.RATING_REQUEST)
         )
 
-        asyncio.create_task(self._process_knowledge_extraction(ticket_id))
+        if old_status != "ai_active":
+            asyncio.create_task(self._process_knowledge_extraction(ticket_id))
+            logger.info("Knowledge extraction started")
 
     async def _process_knowledge_extraction(self, ticket_id: UUID):
         """Извлечь решение из тикета и добавить в базу знаний."""
@@ -60,47 +64,29 @@ class TicketService:
             chat_instance_id = await self.ticket_repository.get_chat_instance_id(ticket_id)
             chat_history = await self.chat_instance_repository.get_history(chat_instance_id)
             
-            # # Объединить информацию из тикета и историю чата в один текст
-            # ticket_text = self._build_ticket_text(ticket, chat_history)
+            # Объединить информацию из тикета и историю чата в один текст
+            ticket_text = self._build_ticket_text(chat_history)
             
-            # # Извлечь решение с помощью LLM
-            # extracted_solution = await self.solution_extractor.extract(ticket_text)
-            
-            # if extracted_solution and extracted_solution.confidence > 0.5:
-            #     # Создать статью знаний из извлеченного решения
-            #     knowledge_article = await KnowledgeArticle.create(
-            #         title=f"Solution from Ticket {ticket_id}",
-            #         content=extracted_solution.solution_description,
-            #         source_type="ticket",
-            #         source_id=str(ticket_id),
-            #         metadata={
-            #             "ticket_id": str(ticket_id),
-            #             "problem": extracted_solution.problem_description,
-            #             "keywords": extracted_solution.keywords,
-            #             "confidence": extracted_solution.confidence
-            #         }
-            #     )
-                
-            #     # Инжектировать в базу знаний
-            #     await self.knowledge_ingestor.ingest(knowledge_article)
-            #     logger.info(f"Successfully extracted and ingested knowledge from ticket {ticket_id}")
-            # else:
-            #     logger.info(f"Извлечение решения не удалось или низкая уверенность для тикета {ticket_id}")
+            extracted_solution = await self.solution_extractor.extract(ticket_text)
+            if not extracted_solution:
+                logger.warning(f"Solution extraction failed for ticket {ticket_id}")
+                return
+
+            knowledge_document = KnowledgeDocument(
+                title="",
+                content=extracted_solution,
+                source_type="ticket"
+            )
+
+            await self.knowledge_ingestor.ingest(knowledge_document)
                 
         except Exception as e:
             logger.error(f"Error during knowledge extraction for ticket {ticket_id}: {e}", exc_info=True)
 
-    def _build_ticket_text(self, ticket, chat_history) -> str:
+    def _build_ticket_text(self, chat_history) -> str:
         """Собрать объединённый текст из тикета и истории чата."""
         parts = []
         
-        if ticket.summary:
-            parts.append(f"Summary: {ticket.summary}")
-        
-        if ticket.note:
-            parts.append(f"Resolution: {ticket.note}")
-        
-        # Add chat messages
         for msg in chat_history:
             parts.append(f"{msg.sender_type.value}: {msg.text}")
         

@@ -3,7 +3,9 @@
 import logging
 import json
 from typing import Optional
-from dataclasses import dataclass
+
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage
 
 from src.config import config
 
@@ -11,73 +13,52 @@ from src.config import config
 logger = logging.getLogger(__name__)
 
 
-@dataclass
-class ExtractedSolution:
-    """Извлечённое решение из тикета."""
-    problem_description: str
-    solution_description: str
-    keywords: list
-    confidence: float
-
-
 class SolutionExtractorService:
     """Сервис извлечения решений из тикетов с использованием LLM."""
 
-    def __init__(self, llm_provider: str):
-        """Инициализация сервиса извлечения.
+    def __init__(self, api_key: Optional[str] = config.LLM_API_KEY, model: str = config.LLM_MODEL, llm_temperature: float = config.LLM_TEMPERATURE):
+        """Инициализация сервиса извлечения."""
+        if not api_key:
+            raise ValueError("LLM_API_KEY is not set")
         
-        Аргументы:
-            llm_provider: Провайдер LLM ('openai' или 'ollama')
-        """
-        self.llm_provider = llm_provider
-        self._client = None
-        #self._initialize_client()
+        self._client = ChatOpenAI(
+            api_key=api_key, # type: ignore
+            base_url="https://openrouter.ai/api/v1",
+            model=model,
+            streaming=True,
+            temperature=llm_temperature,
+            model_kwargs={
+                "response_format": {"type": "json_object"}
+            },
+            extra_body={
+                "reasoning": {"enabled": False}
+            },
+            default_headers={
+                "HTTP-Referer": "https://localhost"
+            }
+        )
 
-    # def _initialize_client(self) -> None:
-    #     """Инициализация клиента LLM."""
-    #     if self.llm_provider == "openai":
-
-    #         try:
-    #             from openai import OpenAI
-    #             self._client = OpenAI(api_key=config.LLM_API_KEY)
-    #             logger.info("OpenAI client initialized for extraction")
-    #         except ImportError:
-    #             logger.error("openai package not installed")
-    #             raise
-    #     else:
-    #         logger.warning(f"LLM provider '{self.llm_provider}' not fully supported")
-
-    async def extract(self, ticket_text: str) -> Optional[ExtractedSolution]:
+    async def extract(self, ticket_text: str) -> Optional[str]:
         """Извлечь решение из текста тикета.
         
         Аргументы:
             ticket_text: Содержимое тикета
             
         Возвращает:
-            ExtractedSolution или None, если извлечение не удалось
+            str или None, если извлечение не удалось
         """
         try:
             prompt = self._build_extraction_prompt(ticket_text)
-            response = self._client.chat.completions.create(
-                model=config.LLM_MODEL,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=config.LLM_TEMPERATURE,
-                max_tokens=1500,
-                response_format={"type": "json_object"}
-            )
+            messages = [
+                HumanMessage(content=prompt)
+            ]
 
-            result_text = response.choices[0].message.content
-            result = json.loads(result_text)
+            response = await self._client.ainvoke(messages)
 
-            solution = ExtractedSolution(
-                problem_description=result.get("problem_description", ""),
-                solution_description=result.get("solution_description", ""),
-                keywords=result.get("keywords", []),
-                confidence=float(result.get("confidence", 0.0))
-            )
-
-            logger.info(f"Extracted solution with confidence {solution.confidence}")
-            return solution
+            response_json = json.loads(response.text)
+            if response_json["extracted"]:
+                logger.info(f"Extracted solution: {response_json['problem_and_solution']}")
+                return response_json["problem_and_solution"]
 
         except Exception as e:
             logger.error(f"Error extracting solution: {e}")
@@ -88,22 +69,13 @@ class SolutionExtractorService:
         
         Аргументы:
             ticket_text: Текст тикета
-            
-        Возвращает:
-            Строка-подсказка
         """
-        return f"""Extract the problem and solution from this support ticket.
+        return f"""Извлеки проблему и решение из этого тикета поддержки.
 
-Ticket:
+Текст тикета:
 {ticket_text}
 
-Respond in JSON format:
-{{
-    "problem_description": "<clear description of the problem>",
-    "solution_description": "<step-by-step solution>",
-    "keywords": ["<keyword1>", "<keyword2>", ...],
-    "confidence": <0.0-1.0>
-}}
+Отвечай строго в валидном формате JSON соответствующего этой схеме:
+{{"problem_and_solution": "<проблема и решение>", "extracted": <true|false>}}
 
-If no clear solution is present, set confidence to low (0.0-0.3).
-You must respond only with valid JSON, no other text."""
+Если в тикете нету чистой проблемы и решения к ней, то поставь extracted в false иначе true."""

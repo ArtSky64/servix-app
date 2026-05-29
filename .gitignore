@@ -4,6 +4,7 @@ index.html
 operator.html
 *.pyc
 .venv
+.env
 test.py
 test2.py
 backend/cache

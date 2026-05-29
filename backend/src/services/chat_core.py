@@ -125,7 +125,8 @@ class ChatCore:
             message_id = uuid4() # TODO
             
             full_message = ""
-            print("_generate_ai_response")
+            problem_solved = False
+            requires_escalation = False
             async for chunk in self.generation_service.stream_answer(history):
                 if isinstance(chunk, str):
                     await self.socket_emitter.send_stream_chunk(
@@ -138,19 +139,24 @@ class ChatCore:
                         payload=StreamChunkPayload(ticket_id=ticket_id, message_id=message_id, chunk="", is_final=True)
                     )
                     full_message = chunk["full_message"]
-                    print(chunk) # TODO
+                    problem_solved = chunk["problem_solved"]
+                    requires_escalation = chunk["requires_escalation"]
 
             await self.chat_instance_repository.add_message(
                 chat_instance_id=chat_instance_id,
                 sender_id=AI_MESSAGE_ID,
                 sender_type=MessageSenderType.AI,
                 text=full_message,
+                message_id=message_id
             )
 
-            await self.socket_emitter.send_ui_action(
-                room=ChatRooms.ticket(ticket_id),
-                payload=UIActionPayload(ticket_id=ticket_id, action_type=UIActionType.RESOLUTION_REQUEST)
-            )
+            if requires_escalation:
+                await self.escalation_service.escalate(ticket_id)
+            elif problem_solved:
+                await self.socket_emitter.send_ui_action(
+                    room=ChatRooms.ticket(ticket_id),
+                    payload=UIActionPayload(ticket_id=ticket_id, action_type=UIActionType.RESOLUTION_REQUEST)
+                )
 
         except Exception as e:
             print(e)

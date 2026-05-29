@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+/* Конфигурация темы в стиле Tailwind v4 */
+@theme {
+  --animate-fade-in: fadeIn 0.3s ease-in-out;
+
+  @keyframes fadeIn {
+    0% { 
+      opacity: 0; 
+      transform: translateY(5px); 
+    }
+    100% { 
+      opacity: 1; 
+      transform: translateY(0); 
+    }
+  }
+}
+
+/* Стилизация красивого скроллбара */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
